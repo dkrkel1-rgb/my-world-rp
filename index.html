@@ -13,107 +13,48 @@ body{margin:0;background:#17191e;color:#eee;font-family:Arial,sans-serif}
 button{cursor:pointer;border:0;border-radius:8px;padding:11px;background:#424b5c;color:white}
 button:disabled{opacity:.5;cursor:not-allowed}
 input,textarea{background:#292e38;color:white;border:1px solid #454b59;border-radius:8px;padding:12px;font:inherit}
-
 #loginScreen{max-width:380px;margin:12vh auto;padding:24px}
 #loginScreen h1{text-align:center}
 #loginScreen input{width:100%;margin:8px 0}
 #loginScreen button{width:100%;margin-top:10px}
 #loginError{color:#ff8888;white-space:pre-wrap}
-
-#app{display:none;height:100dvh;overflow:hidden}
-.sidebar{width:280px;flex-shrink:0;background:#20232a;padding:18px;overflow:auto;transition:width .2s,padding .2s}
+#app{display:none;height:100dvh}
+.sidebar{width:280px;background:#20232a;padding:18px;overflow:auto;flex-shrink:0;transition:width .2s,padding .2s}
+#app.sidebar-collapsed .sidebar{width:0;padding-left:0;padding-right:0;overflow:hidden}
 .sidebar h2{font-size:20px}
 .new{width:100%;margin:12px 0}
-
-#app.sidebar-collapsed .sidebar{
-  width:0;
-  padding-left:0;
-  padding-right:0;
-  overflow:hidden;
-}
-
 .conversation{display:flex;align-items:center;gap:6px;padding:9px;margin:6px 0;background:#292e38;border-radius:8px;overflow:hidden}
 .conversation.active{background:#424b5c}
 .conversation-title{flex:1;min-width:0;overflow-wrap:anywhere;cursor:pointer;font-size:14px}
 .delete-chat{flex-shrink:0;background:#593b40;padding:7px 9px;font-size:12px}
-
 .main{flex:1;display:flex;flex-direction:column;min-width:0}
 .header{padding:14px 18px;border-bottom:1px solid #343945;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .header-left{display:flex;align-items:center;gap:10px;min-width:0}
-#chatTitle{overflow-wrap:anywhere}
-#toggleSidebar{flex-shrink:0;background:#343b49;padding:9px 12px}
-
-.messages{flex:1;overflow:auto;padding:24px 18px;display:flex;flex-direction:column;gap:14px}
-
-/* 말풍선 */
-.message{
-  max-width:min(80%,850px);
-  width:fit-content;
-  padding:12px 16px;
-  line-height:1.8;
-  white-space:pre-wrap;
-  overflow-wrap:anywhere;
-  border-radius:18px;
-  margin:0;
-}
-
-.message.user{
-  align-self:flex-end;
-  color:#f5f6ff;
-  background:#465574;
-  border-bottom-right-radius:5px;
-}
-
-.message.assistant{
-  align-self:flex-start;
-  color:#eee;
-  background:#292e38;
-  border:1px solid #383e4b;
-  border-bottom-left-radius:5px;
-}
-
-#loadingIndicator{
-  display:none;
-  width:fit-content;
-  margin:0 18px 12px;
-  padding:9px 14px;
-  color:#aab5cc;
-  background:#292e38;
-  border-radius:14px;
-  font-size:14px;
-}
-
+.messages{flex:1;overflow:auto;padding:20px}
+.message{max-width:850px;margin:0 auto 18px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{color:#b9c9ff}
+.assistant{color:#eee}
+.message em{font-style:italic}
+#loadingIndicator{display:none;max-width:850px;width:100%;margin:0 auto;padding:0 20px 12px;color:#aab5cc;font-size:14px}
 .loading-dot{display:inline-block;animation:blink 1.2s infinite}
 @keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
-
 .composer{display:flex;gap:10px;padding:15px;max-width:900px;width:100%;margin:auto;align-items:flex-end}
 .composer textarea{flex:1;min-width:0;min-height:48px;max-height:150px;resize:vertical}
 #italicButton{font-weight:bold;min-width:44px;font-size:18px;font-style:italic}
-
+#newlineButton{white-space:nowrap}
 @media(max-width:650px){
-  .sidebar{width:180px;padding:10px}
-  .sidebar h2{font-size:15px}
-  .conversation{gap:4px;padding:7px}
-  .conversation-title{font-size:11px}
-  .delete-chat{font-size:10px;padding:6px 5px}
-
-  .header{padding:10px;font-size:13px}
-  .header button{padding:8px;font-size:11px}
-  #toggleSidebar{padding:8px}
-  .messages{padding:16px 10px;gap:12px}
-
-  .message{
-    max-width:88%;
-    padding:10px 13px;
-    font-size:15px;
-    line-height:1.75;
-  }
-
-  #loadingIndicator{margin-left:10px}
-  .composer{padding:8px;gap:6px}
-  .composer textarea{font-size:14px}
-  #italicButton{min-width:38px;padding:10px 6px}
-  .composer button:last-child{padding:10px}
+.sidebar{width:135px;padding:8px}
+.sidebar h2{font-size:14px}
+.conversation{gap:3px;padding:6px}
+.conversation-title{font-size:11px}
+.delete-chat{font-size:10px;padding:6px 5px}
+.header{padding:10px;font-size:13px}
+.header button{padding:8px;font-size:11px}
+.messages{padding:12px}
+.composer{padding:8px;gap:6px}
+#italicButton{min-width:34px;padding:10px 6px}
+#newlineButton{padding:10px 7px;font-size:11px}
+#send{padding:10px 9px;font-size:11px}
 }
 </style>
 </head>
@@ -130,7 +71,6 @@ input,textarea{background:#292e38;color:white;border:1px solid #454b59;border-ra
 </section>
 
 <div id="app">
-
 <aside class="sidebar">
 <h2>My World RP</h2>
 <button class="new" id="newChat">+ 새 대화</button>
@@ -138,20 +78,19 @@ input,textarea{background:#292e38;color:white;border:1px solid #454b59;border-ra
 </aside>
 
 <main class="main">
-
 <header class="header">
-  <div class="header-left">
-    <button id="toggleSidebar" type="button">☰</button>
-    <span id="chatTitle">새로운 대화</span>
-  </div>
-  <button id="logoutButton">로그아웃</button>
+<div class="header-left">
+<button id="toggleSidebar" type="button">☰</button>
+<span id="chatTitle">새로운 대화</span>
+</div>
+<button id="logoutButton">로그아웃</button>
 </header>
 
 <div class="messages" id="messages"></div>
 
 <div id="loadingIndicator">
-  <span class="loading-dot">● ● ●</span>
-  응답 생성 중...
+<span class="loading-dot">● ● ●</span>
+ 응답 생성 중...
 </div>
 
 <div class="composer">
@@ -160,7 +99,6 @@ input,textarea{background:#292e38;color:white;border:1px solid #454b59;border-ra
 <button id="newlineButton" type="button">줄바꿈</button>
 <button id="send">전송</button>
 </div>
-
 </main>
 </div>
 
@@ -192,15 +130,6 @@ const messages = document.getElementById("messages");
 const query = document.getElementById("query");
 const sendButton = document.getElementById("send");
 const loadingIndicator = document.getElementById("loadingIndicator");
-const toggleSidebar = document.getElementById("toggleSidebar");
-
-// 대화 목록 접기 / 펼치기
-toggleSidebar.onclick = () => {
-  app.classList.toggle("sidebar-collapsed");
-
-  toggleSidebar.textContent =
-    app.classList.contains("sidebar-collapsed") ? "☰" : "✕";
-};
 
 async function api(data) {
   const { data: sessionData } =
@@ -263,7 +192,19 @@ function renderMessages(items) {
 function addMessage(role, content) {
   const div = document.createElement("div");
   div.className = "message " + role;
-  div.textContent = content;
+
+  const escaped = String(content)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+
+  div.innerHTML = escaped.replace(
+    /\*([^*\n]+)\*/g,
+    "<em>$1</em>"
+  );
+
   messages.appendChild(div);
   messages.scrollTop = messages.scrollHeight;
 }
@@ -277,7 +218,6 @@ async function loadConversations() {
 
   conversations.forEach(item => {
     const div = document.createElement("div");
-
     div.className =
       "conversation" +
       (item.conversation_id === conversationId ? " active" : "");
@@ -292,6 +232,7 @@ async function loadConversations() {
     const deleteButton = document.createElement("button");
     deleteButton.className = "delete-chat";
     deleteButton.textContent = "삭제";
+    deleteButton.title = "대화 삭제";
 
     deleteButton.onclick = async event => {
       event.stopPropagation();
@@ -353,6 +294,11 @@ async function openConversation(id, title) {
   }
 }
 
+// 사이드바 열기 / 닫기
+document.getElementById("toggleSidebar").onclick = () => {
+  app.classList.toggle("sidebar-collapsed");
+};
+
 // 기울임꼴(*) 버튼
 document.getElementById("italicButton").onclick = () => {
   const start = query.selectionStart;
@@ -379,6 +325,22 @@ document.getElementById("italicButton").onclick = () => {
   }
 };
 
+// 줄바꿈 버튼
+document.getElementById("newlineButton").onclick = () => {
+  const start = query.selectionStart;
+  const end = query.selectionEnd;
+  const text = query.value;
+
+  query.value =
+    text.slice(0, start) +
+    "\n" +
+    text.slice(end);
+
+  query.focus();
+  query.setSelectionRange(start + 1, start + 1);
+};
+
+// 로그인
 document.getElementById("loginButton").onclick = async () => {
   loginError.textContent = "";
 
@@ -411,6 +373,7 @@ document.getElementById("loginButton").onclick = async () => {
   }
 };
 
+// 로그아웃
 document.getElementById("logoutButton").onclick = async () => {
   const { error } = await supabaseClient.auth.signOut();
 
@@ -422,6 +385,7 @@ document.getElementById("logoutButton").onclick = async () => {
   showLogin();
 };
 
+// 새 대화
 document.getElementById("newChat").onclick = () => {
   if (isSending) return;
 
@@ -436,6 +400,7 @@ document.getElementById("newChat").onclick = () => {
   });
 };
 
+// 메시지 전송
 sendButton.onclick = async () => {
   if (isSending) return;
 
@@ -471,6 +436,7 @@ sendButton.onclick = async () => {
   }
 };
 
+// PC: Enter 전송 / Shift + Enter 줄바꿈
 query.addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
@@ -478,6 +444,7 @@ query.addEventListener("keydown", event => {
   }
 });
 
+// 로그인 상태 확인
 supabaseClient.auth.onAuthStateChange((event, session) => {
   if (event === "SIGNED_OUT") {
     showLogin();
