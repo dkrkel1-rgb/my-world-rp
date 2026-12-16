@@ -5,7 +5,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>My World RP</title>
-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <style>
@@ -31,9 +30,9 @@ input,textarea{background:#292e38;color:white;border:1px solid #454b59;border-ra
 .message{max-width:850px;margin:0 auto 18px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
 .user{color:#b9c9ff}
 .assistant{color:#eee}
-.composer{display:flex;gap:10px;padding:15px;max-width:900px;width:100%;margin:auto}
-textarea{flex:1;min-height:48px;max-height:150px;resize:vertical}
-.status{font-size:12px;color:#aaa;padding:5px 0}
+.composer{display:flex;gap:10px;padding:15px;max-width:900px;width:100%;margin:auto;align-items:flex-end}
+.composer textarea{flex:1;min-width:0;min-height:48px;max-height:150px;resize:vertical}
+#italicButton{font-weight:bold;min-width:44px;font-size:18px;font-style:italic}
 @media(max-width:650px){
 .sidebar{width:115px;padding:8px}
 .sidebar h2{font-size:14px}
@@ -41,7 +40,9 @@ textarea{flex:1;min-height:48px;max-height:150px;resize:vertical}
 .header{padding:10px;font-size:13px}
 .header button{padding:8px;font-size:11px}
 .messages{padding:12px}
-.composer{padding:8px}
+.composer{padding:8px;gap:6px}
+#italicButton{min-width:38px;padding:10px 6px}
+.composer button:last-child{padding:10px}
 }
 </style>
 </head>
@@ -73,6 +74,7 @@ textarea{flex:1;min-height:48px;max-height:150px;resize:vertical}
 <div class="messages" id="messages"></div>
 
 <div class="composer">
+<button id="italicButton" type="button" title="기울임꼴">*</button>
 <textarea id="query" placeholder="메시지를 입력하세요..."></textarea>
 <button id="send">전송</button>
 </div>
@@ -82,7 +84,6 @@ textarea{flex:1;min-height:48px;max-height:150px;resize:vertical}
 <script>
 const SUPABASE_URL = "https://ubehbpnigsogazhcurws.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_ljrI3-ekClsgJ8AhsXEO2A_ZKKM9DKc";
-
 const API_URL = SUPABASE_URL + "/functions/v1/rp-chat-api";
 
 const WORLD_ID = "주술회전001";
@@ -142,7 +143,10 @@ function showApp(user) {
   currentUser = user;
   loginScreen.style.display = "none";
   app.style.display = "flex";
-  loadConversations();
+
+  loadConversations().catch(error => {
+    addMessage("assistant", "대화 목록 오류: " + error.message);
+  });
 }
 
 function showLogin() {
@@ -155,10 +159,7 @@ function showLogin() {
 
 function renderMessages(items) {
   messages.innerHTML = "";
-
-  items.forEach(item => {
-    addMessage(item.role, item.content);
-  });
+  items.forEach(item => addMessage(item.role, item.content));
 }
 
 function addMessage(role, content) {
@@ -212,18 +213,44 @@ async function openConversation(id, title) {
   }
 }
 
+// 기울임꼴(*) 버튼
+document.getElementById("italicButton").onclick = () => {
+  const start = query.selectionStart;
+  const end = query.selectionEnd;
+  const text = query.value;
+
+  if (start !== end) {
+    query.value =
+      text.slice(0, start) +
+      "*" + text.slice(start, end) + "*" +
+      text.slice(end);
+
+    query.focus();
+    query.setSelectionRange(start + 1, end + 1);
+
+  } else {
+    query.value =
+      text.slice(0, start) +
+      "**" +
+      text.slice(end);
+
+    query.focus();
+    query.setSelectionRange(start + 1, start + 1);
+  }
+};
+
 document.getElementById("loginButton").onclick = async () => {
   loginError.textContent = "";
 
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
+  const button = document.getElementById("loginButton");
 
   if (!email || !password) {
     loginError.textContent = "이메일과 비밀번호를 입력하세요.";
     return;
   }
 
-  const button = document.getElementById("loginButton");
   button.disabled = true;
 
   try {
@@ -245,7 +272,13 @@ document.getElementById("loginButton").onclick = async () => {
 };
 
 document.getElementById("logoutButton").onclick = async () => {
-  await supabaseClient.auth.signOut();
+  const { error } = await supabaseClient.auth.signOut();
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
   showLogin();
 };
 
@@ -256,7 +289,9 @@ document.getElementById("newChat").onclick = () => {
   document.getElementById("chatTitle").textContent =
     "새로운 대화";
 
-  loadConversations();
+  loadConversations().catch(error => {
+    addMessage("assistant", "오류: " + error.message);
+  });
 };
 
 document.getElementById("send").onclick = async () => {
