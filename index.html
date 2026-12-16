@@ -19,24 +19,31 @@ input,textarea{background:#292e38;color:white;border:1px solid #454b59;border-ra
 #loginScreen button{width:100%;margin-top:10px}
 #loginError{color:#ff8888;white-space:pre-wrap}
 #app{display:none;height:100dvh}
-.sidebar{width:280px;background:#20232a;padding:18px;overflow:auto}
+.sidebar{width:280px;background:#20232a;padding:18px;overflow:auto;flex-shrink:0}
 .sidebar h2{font-size:20px}
 .new{width:100%;margin:12px 0}
-.conversation{padding:12px;margin:6px 0;background:#292e38;border-radius:8px;cursor:pointer;overflow-wrap:anywhere}
+.conversation{display:flex;align-items:center;gap:6px;padding:9px;margin:6px 0;background:#292e38;border-radius:8px;overflow:hidden}
 .conversation.active{background:#424b5c}
+.conversation-title{flex:1;min-width:0;overflow-wrap:anywhere;cursor:pointer;font-size:14px}
+.delete-chat{flex-shrink:0;background:#593b40;padding:7px 9px;font-size:12px}
 .main{flex:1;display:flex;flex-direction:column;min-width:0}
 .header{padding:14px 18px;border-bottom:1px solid #343945;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .messages{flex:1;overflow:auto;padding:20px}
 .message{max-width:850px;margin:0 auto 18px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
 .user{color:#b9c9ff}
 .assistant{color:#eee}
+#loadingIndicator{display:none;max-width:850px;width:100%;margin:0 auto;padding:0 20px 12px;color:#aab5cc;font-size:14px}
+.loading-dot{display:inline-block;animation:blink 1.2s infinite}
+@keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
 .composer{display:flex;gap:10px;padding:15px;max-width:900px;width:100%;margin:auto;align-items:flex-end}
 .composer textarea{flex:1;min-width:0;min-height:48px;max-height:150px;resize:vertical}
 #italicButton{font-weight:bold;min-width:44px;font-size:18px;font-style:italic}
 @media(max-width:650px){
-.sidebar{width:115px;padding:8px}
+.sidebar{width:135px;padding:8px}
 .sidebar h2{font-size:14px}
-.conversation{font-size:11px;padding:8px}
+.conversation{gap:3px;padding:6px}
+.conversation-title{font-size:11px}
+.delete-chat{font-size:10px;padding:6px 5px}
 .header{padding:10px;font-size:13px}
 .header button{padding:8px;font-size:11px}
 .messages{padding:12px}
@@ -73,6 +80,11 @@ input,textarea{background:#292e38;color:white;border:1px solid #454b59;border-ra
 
 <div class="messages" id="messages"></div>
 
+<div id="loadingIndicator">
+<span class="loading-dot">● ● ●</span>
+ 응답 생성 중...
+</div>
+
 <div class="composer">
 <button id="italicButton" type="button" title="기울임꼴">*</button>
 <textarea id="query" placeholder="메시지를 입력하세요..."></textarea>
@@ -99,6 +111,7 @@ const supabaseClient = createClient(
 let conversationId = "";
 let conversations = [];
 let currentUser = null;
+let isSending = false;
 
 const loginScreen = document.getElementById("loginScreen");
 const app = document.getElementById("app");
@@ -106,6 +119,8 @@ const loginError = document.getElementById("loginError");
 const list = document.getElementById("conversationList");
 const messages = document.getElementById("messages");
 const query = document.getElementById("query");
+const sendButton = document.getElementById("send");
+const loadingIndicator = document.getElementById("loadingIndicator");
 
 async function api(data) {
   const { data: sessionData } =
@@ -155,6 +170,9 @@ function showLogin() {
   app.style.display = "none";
   loginScreen.style.display = "block";
   messages.innerHTML = "";
+  list.innerHTML = "";
+  document.getElementById("chatTitle").textContent = "새로운 대화";
+  loadingIndicator.style.display = "none";
 }
 
 function renderMessages(items) {
@@ -179,21 +197,63 @@ async function loadConversations() {
 
   conversations.forEach(item => {
     const div = document.createElement("div");
-
     div.className =
       "conversation" +
       (item.conversation_id === conversationId ? " active" : "");
 
-    div.textContent = item.title || "새 대화";
+    const title = document.createElement("span");
+    title.className = "conversation-title";
+    title.textContent = item.title || "새 대화";
 
-    div.onclick = () =>
+    title.onclick = () =>
       openConversation(item.conversation_id, item.title);
 
+    const deleteButton = document.createElement("button");
+    deleteButton.className = "delete-chat";
+    deleteButton.textContent = "삭제";
+    deleteButton.title = "대화 삭제";
+
+    deleteButton.onclick = async event => {
+      event.stopPropagation();
+
+      const confirmed = confirm(
+        "이 대화와 저장된 메시지를 삭제할까요?\n삭제한 대화는 복구할 수 없습니다."
+      );
+
+      if (!confirmed) return;
+
+      deleteButton.disabled = true;
+
+      try {
+        await api({
+          action: "delete_conversation",
+          conversation_id: item.conversation_id
+        });
+
+        if (conversationId === item.conversation_id) {
+          conversationId = "";
+          messages.innerHTML = "";
+          document.getElementById("chatTitle").textContent =
+            "새로운 대화";
+        }
+
+        await loadConversations();
+
+      } catch (error) {
+        alert("대화 삭제 실패: " + error.message);
+        deleteButton.disabled = false;
+      }
+    };
+
+    div.appendChild(title);
+    div.appendChild(deleteButton);
     list.appendChild(div);
   });
 }
 
 async function openConversation(id, title) {
+  if (isSending) return;
+
   try {
     conversationId = id;
 
@@ -283,6 +343,8 @@ document.getElementById("logoutButton").onclick = async () => {
 };
 
 document.getElementById("newChat").onclick = () => {
+  if (isSending) return;
+
   conversationId = "";
   messages.innerHTML = "";
 
@@ -294,7 +356,9 @@ document.getElementById("newChat").onclick = () => {
   });
 };
 
-document.getElementById("send").onclick = async () => {
+sendButton.onclick = async () => {
+  if (isSending) return;
+
   const text = query.value.trim();
 
   if (!text) return;
@@ -302,8 +366,9 @@ document.getElementById("send").onclick = async () => {
   query.value = "";
   addMessage("user", text);
 
-  const button = document.getElementById("send");
-  button.disabled = true;
+  isSending = true;
+  sendButton.disabled = true;
+  loadingIndicator.style.display = "block";
 
   try {
     const result = await api({
@@ -320,14 +385,16 @@ document.getElementById("send").onclick = async () => {
   } catch (error) {
     addMessage("assistant", "오류: " + error.message);
   } finally {
-    button.disabled = false;
+    isSending = false;
+    sendButton.disabled = false;
+    loadingIndicator.style.display = "none";
   }
 };
 
 query.addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
-    document.getElementById("send").click();
+    sendButton.click();
   }
 });
 
