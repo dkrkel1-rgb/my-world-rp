@@ -1,0 +1,160 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My World RP</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17191e;color:#eee;font-family:Arial,sans-serif}
+.app{display:flex;height:100dvh}
+.sidebar{width:280px;background:#20232a;padding:18px;overflow:auto}
+h2{font-size:20px}
+button{cursor:pointer;border:0;border-radius:8px;padding:11px;background:#343945;color:white}
+.new{width:100%;margin:12px 0}
+.conversation{padding:12px;margin:6px 0;background:#292e38;border-radius:8px;cursor:pointer;overflow-wrap:anywhere}
+.conversation.active{background:#424b5c}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.header{padding:16px;border-bottom:1px solid #343945}
+.messages{flex:1;overflow:auto;padding:20px}
+.message{max-width:850px;margin:0 auto 18px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{color:#b9c9ff}
+.assistant{color:#eee}
+.composer{display:flex;gap:10px;padding:15px;max-width:900px;width:100%;margin:auto}
+textarea{flex:1;resize:none;min-height:48px;max-height:150px;background:#292e38;color:white;border:1px solid #454b59;border-radius:9px;padding:13px;font:inherit}
+@media(max-width:650px){
+.sidebar{width:110px;padding:8px}
+.sidebar h2{font-size:15px}
+.conversation{font-size:11px;padding:8px}
+.messages{padding:12px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+<h2>My World RP</h2>
+<button class="new" id="newChat">+ 새 대화</button>
+<div id="conversationList"></div>
+</aside>
+<main class="main">
+<header class="header" id="chatTitle">새로운 대화</header>
+<div class="messages" id="messages"></div>
+<div class="composer">
+<textarea id="query" placeholder="메시지를 입력하세요..."></textarea>
+<button id="send">전송</button>
+</div>
+</main>
+</div>
+<script>
+const API_URL = "여기에_SUPABASE_FUNCTION_URL";
+const WORLD_ID = "주술회전001";
+const CHARACTER_ID = "공항에서";
+const USER_ID = "default";
+
+let conversationId = "";
+let conversations = [];
+
+const list = document.getElementById("conversationList");
+const messages = document.getElementById("messages");
+const query = document.getElementById("query");
+
+async function api(data){
+  const response = await fetch(API_URL,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      ...data,
+      world_id:WORLD_ID,
+      character_id:CHARACTER_ID,
+      user_id:USER_ID
+    })
+  });
+  const result = await response.json();
+  if(!response.ok) throw new Error(result.error || "API 오류");
+  return result;
+}
+
+function renderMessages(items){
+  messages.innerHTML="";
+  items.forEach(item=>{
+    const div=document.createElement("div");
+    div.className="message "+item.role;
+    div.textContent=item.content;
+    messages.appendChild(div);
+  });
+  messages.scrollTop=messages.scrollHeight;
+}
+
+function addMessage(role,content){
+  const div=document.createElement("div");
+  div.className="message "+role;
+  div.textContent=content;
+  messages.appendChild(div);
+  messages.scrollTop=messages.scrollHeight;
+}
+
+async function loadConversations(){
+  conversations=await api({action:"list_conversations"});
+  list.innerHTML="";
+  conversations.forEach(item=>{
+    const div=document.createElement("div");
+    div.className="conversation"+(item.conversation_id===conversationId?" active":"");
+    div.textContent=item.title || "새 대화";
+    div.onclick=()=>openConversation(item.conversation_id,item.title);
+    list.appendChild(div);
+  });
+}
+
+async function openConversation(id,title){
+  conversationId=id;
+  document.getElementById("chatTitle").textContent=title || "대화";
+  const items=await api({
+    action:"list_messages",
+    conversation_id:id
+  });
+  renderMessages(items);
+  await loadConversations();
+}
+
+document.getElementById("newChat").onclick=()=>{
+  conversationId="";
+  messages.innerHTML="";
+  document.getElementById("chatTitle").textContent="새로운 대화";
+  loadConversations();
+};
+
+document.getElementById("send").onclick=async()=>{
+  const text=query.value.trim();
+  if(!text)return;
+  query.value="";
+  addMessage("user",text);
+  document.getElementById("send").disabled=true;
+  try{
+    const result=await api({
+      action:"chat",
+      query:text,
+      conversation_id:conversationId
+    });
+    conversationId=result.conversation_id;
+    addMessage("assistant",result.answer || "");
+    await loadConversations();
+  }catch(error){
+    addMessage("assistant","오류: "+error.message);
+  }finally{
+    document.getElementById("send").disabled=false;
+  }
+};
+
+query.addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.shiftKey){
+    e.preventDefault();
+    document.getElementById("send").click();
+  }
+});
+
+loadConversations().catch(error=>addMessage("assistant","연결 오류: "+error.message));
+</script>
+</body>
+</html>
