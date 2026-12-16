@@ -5,156 +5,318 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>My World RP</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#17191e;color:#eee;font-family:Arial,sans-serif}
-.app{display:flex;height:100dvh}
+button{cursor:pointer;border:0;border-radius:8px;padding:11px;background:#424b5c;color:white}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,textarea{background:#292e38;color:white;border:1px solid #454b59;border-radius:8px;padding:12px;font:inherit}
+#loginScreen{max-width:380px;margin:12vh auto;padding:24px}
+#loginScreen h1{text-align:center}
+#loginScreen input{width:100%;margin:8px 0}
+#loginScreen button{width:100%;margin-top:10px}
+#loginError{color:#ff8888;white-space:pre-wrap}
+#app{display:none;height:100dvh}
 .sidebar{width:280px;background:#20232a;padding:18px;overflow:auto}
-h2{font-size:20px}
-button{cursor:pointer;border:0;border-radius:8px;padding:11px;background:#343945;color:white}
+.sidebar h2{font-size:20px}
 .new{width:100%;margin:12px 0}
 .conversation{padding:12px;margin:6px 0;background:#292e38;border-radius:8px;cursor:pointer;overflow-wrap:anywhere}
 .conversation.active{background:#424b5c}
 .main{flex:1;display:flex;flex-direction:column;min-width:0}
-.header{padding:16px;border-bottom:1px solid #343945}
+.header{padding:14px 18px;border-bottom:1px solid #343945;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .messages{flex:1;overflow:auto;padding:20px}
 .message{max-width:850px;margin:0 auto 18px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
 .user{color:#b9c9ff}
 .assistant{color:#eee}
 .composer{display:flex;gap:10px;padding:15px;max-width:900px;width:100%;margin:auto}
-textarea{flex:1;resize:none;min-height:48px;max-height:150px;background:#292e38;color:white;border:1px solid #454b59;border-radius:9px;padding:13px;font:inherit}
+textarea{flex:1;min-height:48px;max-height:150px;resize:vertical}
+.status{font-size:12px;color:#aaa;padding:5px 0}
 @media(max-width:650px){
-.sidebar{width:110px;padding:8px}
-.sidebar h2{font-size:15px}
+.sidebar{width:115px;padding:8px}
+.sidebar h2{font-size:14px}
 .conversation{font-size:11px;padding:8px}
+.header{padding:10px;font-size:13px}
+.header button{padding:8px;font-size:11px}
 .messages{padding:12px}
+.composer{padding:8px}
 }
 </style>
 </head>
+
 <body>
-<div class="app">
+
+<section id="loginScreen">
+<h1>My World RP</h1>
+<p>로그인 후 채팅을 시작할 수 있습니다.</p>
+<input id="email" type="email" placeholder="이메일">
+<input id="password" type="password" placeholder="비밀번호">
+<button id="loginButton">로그인</button>
+<p id="loginError"></p>
+</section>
+
+<div id="app">
 <aside class="sidebar">
 <h2>My World RP</h2>
 <button class="new" id="newChat">+ 새 대화</button>
 <div id="conversationList"></div>
 </aside>
+
 <main class="main">
-<header class="header" id="chatTitle">새로운 대화</header>
+<header class="header">
+<span id="chatTitle">새로운 대화</span>
+<button id="logoutButton">로그아웃</button>
+</header>
+
 <div class="messages" id="messages"></div>
+
 <div class="composer">
 <textarea id="query" placeholder="메시지를 입력하세요..."></textarea>
 <button id="send">전송</button>
 </div>
 </main>
 </div>
+
 <script>
-const API_URL = "https://ubehbpnigsogazhcurws.supabase.co/functions/v1/rp-chat-api";
+const SUPABASE_URL = "https://ubehbpnigsogazhcurws.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_ljrI3-ekClsgJ8AhsXEO2A_ZKKM9DKc";
+
+const API_URL = SUPABASE_URL + "/functions/v1/rp-chat-api";
+
 const WORLD_ID = "주술회전001";
 const CHARACTER_ID = "공항에서";
-const USER_ID = "default";
+
+const { createClient } = supabase;
+
+const supabaseClient = createClient(
+  SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY
+);
 
 let conversationId = "";
 let conversations = [];
+let currentUser = null;
 
+const loginScreen = document.getElementById("loginScreen");
+const app = document.getElementById("app");
+const loginError = document.getElementById("loginError");
 const list = document.getElementById("conversationList");
 const messages = document.getElementById("messages");
 const query = document.getElementById("query");
 
-async function api(data){
-  const response = await fetch(API_URL,{
-    method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({
+async function api(data) {
+  const { data: sessionData } =
+    await supabaseClient.auth.getSession();
+
+  const token = sessionData.session?.access_token;
+
+  if (!token) {
+    throw new Error("로그인이 필요합니다.");
+  }
+
+  const response = await fetch(API_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + token
+    },
+    body: JSON.stringify({
       ...data,
-      world_id:WORLD_ID,
-      character_id:CHARACTER_ID,
-      user_id:USER_ID
+      world_id: WORLD_ID,
+      character_id: CHARACTER_ID
     })
   });
+
   const result = await response.json();
-  if(!response.ok) throw new Error(result.error || "API 오류");
+
+  if (!response.ok) {
+    throw new Error(result.error || "API 오류");
+  }
+
   return result;
 }
 
-function renderMessages(items){
-  messages.innerHTML="";
-  items.forEach(item=>{
-    const div=document.createElement("div");
-    div.className="message "+item.role;
-    div.textContent=item.content;
-    messages.appendChild(div);
+function showApp(user) {
+  currentUser = user;
+  loginScreen.style.display = "none";
+  app.style.display = "flex";
+  loadConversations();
+}
+
+function showLogin() {
+  currentUser = null;
+  conversationId = "";
+  app.style.display = "none";
+  loginScreen.style.display = "block";
+  messages.innerHTML = "";
+}
+
+function renderMessages(items) {
+  messages.innerHTML = "";
+
+  items.forEach(item => {
+    addMessage(item.role, item.content);
   });
-  messages.scrollTop=messages.scrollHeight;
 }
 
-function addMessage(role,content){
-  const div=document.createElement("div");
-  div.className="message "+role;
-  div.textContent=content;
+function addMessage(role, content) {
+  const div = document.createElement("div");
+  div.className = "message " + role;
+  div.textContent = content;
   messages.appendChild(div);
-  messages.scrollTop=messages.scrollHeight;
+  messages.scrollTop = messages.scrollHeight;
 }
 
-async function loadConversations(){
-  conversations=await api({action:"list_conversations"});
-  list.innerHTML="";
-  conversations.forEach(item=>{
-    const div=document.createElement("div");
-    div.className="conversation"+(item.conversation_id===conversationId?" active":"");
-    div.textContent=item.title || "새 대화";
-    div.onclick=()=>openConversation(item.conversation_id,item.title);
+async function loadConversations() {
+  conversations = await api({
+    action: "list_conversations"
+  });
+
+  list.innerHTML = "";
+
+  conversations.forEach(item => {
+    const div = document.createElement("div");
+
+    div.className =
+      "conversation" +
+      (item.conversation_id === conversationId ? " active" : "");
+
+    div.textContent = item.title || "새 대화";
+
+    div.onclick = () =>
+      openConversation(item.conversation_id, item.title);
+
     list.appendChild(div);
   });
 }
 
-async function openConversation(id,title){
-  conversationId=id;
-  document.getElementById("chatTitle").textContent=title || "대화";
-  const items=await api({
-    action:"list_messages",
-    conversation_id:id
-  });
-  renderMessages(items);
-  await loadConversations();
+async function openConversation(id, title) {
+  try {
+    conversationId = id;
+
+    document.getElementById("chatTitle").textContent =
+      title || "대화";
+
+    const items = await api({
+      action: "list_messages",
+      conversation_id: id
+    });
+
+    renderMessages(items);
+    await loadConversations();
+
+  } catch (error) {
+    addMessage("assistant", "오류: " + error.message);
+  }
 }
 
-document.getElementById("newChat").onclick=()=>{
-  conversationId="";
-  messages.innerHTML="";
-  document.getElementById("chatTitle").textContent="새로운 대화";
-  loadConversations();
-};
+document.getElementById("loginButton").onclick = async () => {
+  loginError.textContent = "";
 
-document.getElementById("send").onclick=async()=>{
-  const text=query.value.trim();
-  if(!text)return;
-  query.value="";
-  addMessage("user",text);
-  document.getElementById("send").disabled=true;
-  try{
-    const result=await api({
-      action:"chat",
-      query:text,
-      conversation_id:conversationId
-    });
-    conversationId=result.conversation_id;
-    addMessage("assistant",result.answer || "");
-    await loadConversations();
-  }catch(error){
-    addMessage("assistant","오류: "+error.message);
-  }finally{
-    document.getElementById("send").disabled=false;
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
+  if (!email || !password) {
+    loginError.textContent = "이메일과 비밀번호를 입력하세요.";
+    return;
+  }
+
+  const button = document.getElementById("loginButton");
+  button.disabled = true;
+
+  try {
+    const { data, error } =
+      await supabaseClient.auth.signInWithPassword({
+        email,
+        password
+      });
+
+    if (error) throw error;
+
+    showApp(data.user);
+
+  } catch (error) {
+    loginError.textContent = error.message;
+  } finally {
+    button.disabled = false;
   }
 };
 
-query.addEventListener("keydown",e=>{
-  if(e.key==="Enter"&&!e.shiftKey){
-    e.preventDefault();
+document.getElementById("logoutButton").onclick = async () => {
+  await supabaseClient.auth.signOut();
+  showLogin();
+};
+
+document.getElementById("newChat").onclick = () => {
+  conversationId = "";
+  messages.innerHTML = "";
+
+  document.getElementById("chatTitle").textContent =
+    "새로운 대화";
+
+  loadConversations();
+};
+
+document.getElementById("send").onclick = async () => {
+  const text = query.value.trim();
+
+  if (!text) return;
+
+  query.value = "";
+  addMessage("user", text);
+
+  const button = document.getElementById("send");
+  button.disabled = true;
+
+  try {
+    const result = await api({
+      action: "chat",
+      query: text,
+      conversation_id: conversationId
+    });
+
+    conversationId = result.conversation_id;
+
+    addMessage("assistant", result.answer || "");
+    await loadConversations();
+
+  } catch (error) {
+    addMessage("assistant", "오류: " + error.message);
+  } finally {
+    button.disabled = false;
+  }
+};
+
+query.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
     document.getElementById("send").click();
   }
 });
 
-loadConversations().catch(error=>addMessage("assistant","연결 오류: "+error.message));
+supabaseClient.auth.onAuthStateChange((event, session) => {
+  if (event === "SIGNED_OUT") {
+    showLogin();
+  }
+});
+
+async function initialize() {
+  const { data, error } = await supabaseClient.auth.getSession();
+
+  if (error) {
+    loginError.textContent = error.message;
+    return;
+  }
+
+  if (data.session) {
+    showApp(data.session.user);
+  }
+}
+
+initialize();
 </script>
+
 </body>
 </html>
