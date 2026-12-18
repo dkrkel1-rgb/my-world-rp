@@ -108,7 +108,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_ljrI3-ekClsgJ8AhsXEO2A_ZKKM9DKc
 const API_URL = SUPABASE_URL + "/functions/v1/rp-chat-api";
 
 const WORLD_ID = "주술회전001";
-const CHARACTER_ID = "공항에서";
+const CHARACTER_ID = "게토 스구루";
 
 const { createClient } = supabase;
 
@@ -436,13 +436,8 @@ sendButton.onclick = async () => {
   }
 };
 
-// PC: Enter 전송 / Shift + Enter 줄바꿈
-query.addEventListener("keydown", event => {
-  if (event.key === "Enter" && !event.shiftKey) {
-    event.preventDefault();
-    sendButton.click();
-  }
-});
+// Enter 키는 줄바꿈만 수행한다.
+// 메시지는 전송 버튼을 눌렀을 때만 전송한다.
 
 // 로그인 상태 확인
 supabaseClient.auth.onAuthStateChange((event, session) => {
